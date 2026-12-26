@@ -33,6 +33,15 @@ POST http://localhost:8080/api/inventory/42/pessimistic-decrement
 
 H2 console: `http://localhost:8080/h2-console`, JDBC URL `jdbc:h2:mem:inventorybench`.
 
-## Reading results
+## Recorded benchmark run
 
-The benchmark calls the controller Java methods directly, so these timings include controller, service, transaction, and H2 work but exclude HTTP serialization and network overhead. All benchmark calls are launched through virtual threads; the JDBC pool bounds concurrent database connections. Throughput is measured from completion time, so 10,000 submitted calls do not imply 10,000 requests per second. This is useful for comparing the two code paths in a controlled demo, but H2 results do not predict Oracle performance. For an Oracle comparison, point the same app at an Oracle test schema and rerun with identical worker/request settings.
+One run on the local Apple Silicon Mac used Java 25, Spring Boot 3.4.5, H2 2.3.232, 10,000 virtual-thread calls per case, and a 64-connection Hikari pool. All 10,000 calls succeeded in each case. Low contention used separate product IDs; high contention sent every call to product `42`.
+
+| Contention | Strategy | Throughput (calls/sec) | Average (ms) | p95 (ms) | p99 (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Low | Conditional update | 30,765.8 | 0.288 | 0.543 | 2.548 |
+| Low | Pessimistic lock | 39,020.9 | 0.411 | 0.965 | 6.446 |
+| High | Conditional update | 33,839.6 | 107.661 | 207.549 | 261.407 |
+| High | Pessimistic lock | 16,218.1 | 295.502 | 488.113 | 535.549 |
+
+Treat these as a single-run H2 baseline, not a stable performance conclusion or an Oracle prediction. The benchmark calls controller methods directly, so timings include controller, service, transaction, connection-pool wait, and H2 work, but exclude HTTP serialization and network overhead. The 10,000 calls are launched together; measured throughput is the achieved rate, not a configured 10,000 requests/second target. Repeat runs and use Oracle with the same settings for an Oracle comparison.
